@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Slow Wave ASCII Portrait</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #050508;
+      font-family: "Courier New", Consolas, monospace;
+      color: #f3f4f6;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    #showBtn {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 30;
+      display: none;
+      background: #141622;
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #sidebar {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      width: 245px;
+      z-index: 30;
+      background: rgba(14, 16, 26, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+    }
+
+    #sidebar.hide {
+      display: none;
+    }
+
+    .top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .title {
+      font-size: 13px;
+      font-weight: bold;
+    }
+
+    #hideBtn {
+      background: #24283a;
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 4px 9px;
+      border-radius: 5px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .btn-primary, .btn-secondary {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background: #ffffff;
+      color: #050508;
+      border: none;
+    }
+
+    .btn-secondary {
+      background: #202436;
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .control-item {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 12px;
+    }
+
+    .control-head {
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .check-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      cursor: pointer;
+    }
+
+    #status {
+      font-size: 11px;
+      color: #9ca3af;
+      line-height: 1.4;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      padding-top: 8px;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+
+  <button id="showBtn">☰ অপশন দেখান</button>
+
+  <aside id="sidebar">
+    <div class="top-row">
+      <span class="title">কন্ট্রোল প্যানেল</span>
+      <button id="hideBtn">হাইড</button>
+    </div>
+
+    <button class="btn-primary" id="chooseBtn">📷 ছবি সিলেক্ট করুন</button>
+    <input type="file" id="photoFile" accept="image/*" style="display:none;">
+
+    <button class="btn-secondary" id="restartBtn">🔄 ঢেউ তৈরি করুন</button>
+
+    <div class="check-item">
+      <label for="webCheck">ওয়েব লাইন</label>
+      <input type="checkbox" id="webCheck" checked>
+    </div>
+
+    <div class="control-item">
+      <div class="control-head">
+        <span>গতি (Speed)</span>
+        <span id="speedText">ধীর (Slow)</span>
+      </div>
+      <input type="range" id="speedInput" min="1" max="5" value="2">
+    </div>
+
+    <div class="control-item">
+      <div class="control-head">
+        <span>স্পষ্টতা (Gap)</span>
+        <span id="gapText">4px</span>
+      </div>
+      <input type="range" id="gapInput" min="3" max="8" value="4">
+    </div>
+
+    <div class="control-item">
+      <div class="control-head">
+        <span>উজ্জ্বলতা</span>
+        <span id="brightText">150%</span>
+      </div>
+      <input type="range" id="brightInput" min="70" max="240" value="150">
+    </div>
+
+    <div id="status">একটি ছবি সিলেক্ট করুন।</div>
+  </aside>
+
+  <canvas id="canvas"></canvas>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    const sidebar = document.getElementById('sidebar');
+    const hideBtn = document.getElementById('hideBtn');
+    const showBtn = document.getElementById('showBtn');
+
+    const chooseBtn = document.getElementById('chooseBtn');
+    const photoFile = document.getElementById('photoFile');
+    const restartBtn = document.getElementById('restartBtn');
+    const webCheck = document.getElementById('webCheck');
+
+    const gapInput = document.getElementById('gapInput');
+    const brightInput = document.getElementById('brightInput');
+    const speedInput = document.getElementById('speedInput');
+    const gapText = document.getElementById('gapText');
+    const brightText = document.getElementById('brightText');
+    const speedText = document.getElementById('speedText');
+    const statusEl = document.getElementById('status');
+
+    const GLYPHS = ' .:-=+*#%@';
+    let dots = [];
+    let currentImage = null;
+    let rafId = null;
+    let stepTick = 0;
+
+    function fitScreen() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      if (currentImage) {
+        buildDots(currentImage);
+      }
+    }
+
+    window.addEventListener('resize', fitScreen);
+
+    hideBtn.addEventListener('click', () => {
+      sidebar.classList.add('hide');
+      showBtn.style.display = 'block';
+      fitScreen();
+    });
+
+    showBtn.addEventListener('click', () => {
+      sidebar.classList.remove('hide');
+      showBtn.style.display = 'none';
+      fitScreen();
+    });
+
+    chooseBtn.addEventListener('click', () => {
+      photoFile.value = '';
+      photoFile.click();
+    });
+
+    function boostPixel(v, brightMult, contrast = 1.2) {
+      let val = v * brightMult;
+      const cFactor = (259 * (contrast * 100 + 255)) / (255 * (259 - contrast * 100));
+      val = cFactor * (val - 128) + 128;
+      return Math.max(0, Math.min(255, Math.round(val)));
+    }
+
+    class Dot {
+      constructor(tx, ty, r, g, b, glyph, fontSize) {
+        this.tx = tx;
+        this.ty = ty;
+        this.r = r;
+        this.g = g;
+        this.b = b;
+        this.glyph = glyph;
+        this.fontSize = fontSize;
+        this.phase = Math.random() * Math.PI * 2;
+        this.waveAmp = 15 + Math.random() * 25; // ঢেউয়ের উচ্চতা
+        this.done = false;
+        this.launchFromEdge();
+      }
+
+      launchFromEdge() {
+        const edge = Math.floor(Math.random() * 4);
+        if (edge === 0) {
+          this.x = Math.random() * canvas.width;
+          this.y = -30 - Math.random() * 60;
+        } else if (edge === 1) {
+          this.x = canvas.width + 30 + Math.random() * 60;
+          this.y = Math.random() * canvas.height;
+        } else if (edge === 2) {
+          this.x = Math.random() * canvas.width;
+          this.y = canvas.height + 30 + Math.random() * 60;
+        } else {
+          this.x = -30 - Math.random() * 60;
+          this.y = Math.random() * canvas.height;
+        }
+        this.vx = 0;
+        this.vy = 0;
+        this.done = false;
+      }
+
+      update(tick, speedFactor) {
+        if (this.done) return;
+
+        const dx = this.tx - this.x;
+        const dy = this.ty - this.y;
+        const dist = Math.hypot(dx, dy);
+
+        // ধীর গতিতে ঢেউ খেলানোর লজিক
+        const ease = 0.008 * speedFactor;
+        const waveX = Math.sin(tick * 0.03 + this.phase) * (dist / 100) * this.waveAmp * 0.08;
+        const waveY = Math.cos(tick * 0.03 + this.phase) * (dist / 100) * this.waveAmp * 0.08;
+
+        this.vx = (this.vx + dx * ease + waveX) * 0.88;
+        this.vy = (this.vy + dy * ease + waveY) * 0.88;
+
+        this.x += this.vx;
+        this.y += this.vy;
+
+        if (dist < 0.4 && Math.hypot(this.vx, this.vy) < 0.15) {
+          this.x = this.tx;
+          this.y = this.ty;
+          this.vx = 0;
+          this.vy = 0;
+          this.done = true;
+        }
+      }
+
+      draw() {
+        ctx.fillStyle = `rgb(${this.r}, ${this.g}, ${this.b})`;
+        ctx.font = `bold ${this.fontSize}px "Courier New", monospace`;
+        ctx.fillText(this.glyph, this.x, this.y);
+      }
+    }
+
+    function buildDots(img) {
+      cancelAnimationFrame(rafId);
+
+      const gap = Number(gapInput.value);
+      const brightMult = Number(brightInput.value) / 100;
+
+      const temp = document.createElement('canvas');
+      const tctx = temp.getContext('2d');
+
+      const leftSpace = sidebar.classList.contains('hide') ? 20 : 275;
+      const boxW = Math.max(220, canvas.width - leftSpace - 24);
+      const boxH = Math.max(220, canvas.height - 40);
+
+      const maxCols = Math.max(20, Math.floor(boxW / gap));
+      const maxRows = Math.max(20, Math.floor(boxH / gap));
+
+      const scale = Math.min(maxCols / img.width, maxRows / img.height);
+      const cols = Math.max(4, Math.floor(img.width * scale));
+      const rows = Math.max(4, Math.floor(img.height * scale));
+
+      temp.width = cols;
+      temp.height = rows;
+      tctx.drawImage(img, 0, 0, cols, rows);
+
+      const data = tctx.getImageData(0, 0, cols, rows).data;
+      dots = [];
+
+      const originX = leftSpace + (boxW - cols * gap) / 2;
+      const originY = 20 + (boxH - rows * gap) / 2;
+      const fontSize = Math.max(5, Math.round(gap * 1.15));
+
+      for (let y = 1; y < rows - 1; y++) {
+        for (let x = 1; x < cols - 1; x++) {
+          const i = (y * cols + x) * 4;
+          if (data[i + 3] < 80) continue;
+
+          const r = boostPixel(data[i], brightMult, 1.2);
+          const g = boostPixel(data[i + 1], brightMult, 1.2);
+          const b = boostPixel(data[i + 2], brightMult, 1.2);
+
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          const idx = Math.min(
+            GLYPHS.length - 1,
+            Math.max(1, Math.floor((lum / 255) * (GLYPHS.length - 1)))
+          );
+
+          dots.push(
+            new Dot(
+              originX + x * gap,
+              originY + y * gap,
+              r,
+              g,
+              b,
+              GLYPHS[idx],
+              fontSize
+            )
+          );
+        }
+      }
+
+      statusEl.textContent = `লোড সম্পন্ন (${dots.length}টি বিন্দু)`;
+      loop();
+    }
+
+    function drawWebs() {
+      if (!webCheck.checked || dots.length === 0) return;
+
+      const gap = Number(gapInput.value);
+      const maxD = gap * 2.3;
+      const maxDSq = maxD * maxD;
+      const stride = dots.length > 4500 ? 2 : 1;
+
+      ctx.lineWidth = 0.5;
+
+      for (let i = 0; i < dots.length; i += stride) {
+        const a = dots[i];
+        if (a.done && i % 4 !== 0) continue;
+
+        const limit = Math.min(dots.length, i + 18);
+        for (let j = i + 1; j < limit; j += stride) {
+          const b = dots[j];
+          const dx = a.x - b.x;
+          const dy = a.y - b.y;
+          const dSq = dx * dx + dy * dy;
+
+          if (dSq < maxDSq) {
+            const alphaFactor = (a.done && b.done) ? 0.06 : 0.28;
+            const alpha = (1 - Math.sqrt(dSq) / maxD) * alphaFactor;
+            ctx.strokeStyle = `rgba(${a.r}, ${a.g}, ${a.b}, ${alpha.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.stroke();
+          }
+        }
+      }
+    }
+
+    function loop() {
+      stepTick++;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const speedFactor = Number(speedInput.value);
+
+      for (let i = 0; i < dots.length; i++) {
+        dots[i].update(stepTick, speedFactor);
+      }
+
+      drawWebs();
+
+      for (let i = 0; i < dots.length; i++) {
+        dots[i].draw();
+      }
+
+      rafId = requestAnimationFrame(loop);
+    }
+
+    photoFile.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      statusEl.textContent = 'ছবি প্রসেস হচ্ছে...';
+
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          currentImage = img;
+          buildDots(currentImage);
+        };
+        img.onerror = () => {
+          statusEl.textContent = 'ছবিটি পড়া যায়নি। অন্য ছবি চেষ্টা করুন।';
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    restartBtn.addEventListener('click', () => {
+      if (!currentImage) {
+        statusEl.textContent = 'আগে একটি ছবি সিলেক্ট করুন।';
+        return;
+      }
+      dots.forEach(d => d.launchFromEdge());
+    });
+
+    speedInput.addEventListener('input', () => {
+      const val = Number(speedInput.value);
+      if (val <= 1) speedText.textContent = 'খুব ধীর';
+      else if (val === 2) speedText.textContent = 'ধীর (Slow)';
+      else if (val === 3) speedText.textContent = 'মাঝারি';
+      else speedText.textContent = 'দ্রুত';
+    });
+
+    gapInput.addEventListener('input', () => {
+      gapText.textContent = `${gapInput.value}px`;
+      if (currentImage) buildDots(currentImage);
+    });
+
+    brightInput.addEventListener('input', () => {
+      brightText.textContent = `${brightInput.value}%`;
+      if (currentImage) buildDots(currentImage);
+    });
+
+    fitScreen();
+  </script>
+</body>
+</html>
